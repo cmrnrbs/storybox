@@ -14,6 +14,9 @@ const TYPE_BATCH = 5
 const BATCH = 3
 const TRAY_AGE = 10 * 60
 const NETWORK_WAIT = 15 * 60
+/** "Şimdi tara" bu kadar yakında bakılmış paylaşımları yinelemez. Elle taramada her basış kullanıcının isteği olduğu için süre kısadır. */
+const POSTS_FRESH = 6 * 3600
+const POSTS_FRESH_MANUAL = 3600
 /** Eski paylaşımlar her işte bu kadar sayfa ister; araya hikâye taraması girebilir. */
 const OLDER_PAGES = 3
 /** Hesabı yormamak için eski paylaşımlara saatte en çok bu kadar sayfa (720 paylaşım). */
@@ -43,6 +46,9 @@ export interface SchedulerDeps {
 /**
  * Sıradaki işi seçer ve tek tek yürütür. Kullanıcı seçimini onaylamadan içerik
  * indiren hiçbir iş başlamaz; engel yanıtında "resume" çağrılana kadar durur.
+ *
+ * Elle taramada (storyHours = 0) yalnızca kullanıcının başlattığı işler çalışır.
+ * İstekler bilerek kaydedilmez: uygulama yeniden açılınca hiçbir tarama sürmez.
  */
 export class Scheduler {
   activity: Activity | null = null
@@ -62,7 +68,25 @@ export class Scheduler {
   /** Eski paylaşımların saatlik sayfa sınırı. */
   private hour = { from: 0, pages: 0 }
 
-  constructor(private readonly d: SchedulerDeps) {}
+  /** Elle taramada istenen ve henüz bitmeyen tarama. */
+  private asked: { stories: boolean } | null = null
+  /** Takip listesini kullanıcı istedi. */
+  private listAsked = false
+  /** Liste bu oturumda alındı; yeni gelenlerin türleri de okunur. */
+  private typing = false
+
+  constructor(private readonly d: SchedulerDeps) {
+    this.dropPause()
+  }
+
+  private get manual() {
+    return this.d.settings.get('storyHours') === 0
+  }
+
+  /** Elle taramada bekletilecek bir tarama yoktur; duraklatma yalnızca sıradaki eski paylaşımlar için anlamlıdır. */
+  private dropPause() {
+    if (this.manual && this.d.settings.get('paused') && !this.d.older.pending()) this.d.settings.set('paused', false)
+  }
 
   /** Bekleyen işleri bitene kadar yürütür. Çalışırken gelen çağrı kaybolmaz, sıra yeniden okunur. */
   tick(): Promise<void> {
@@ -103,21 +127,29 @@ export class Scheduler {
       if (settings.get('account') !== null) people.accountChanged()
       settings.set('account', account)
       settings.set('peopleAt', null)
+      this.listAsked = true
     }
+    const confirmed = settings.get('confirmedAt') !== null
+    const scanning = !this.manual || this.asked !== null
     // Kullanıcı ekranda bekliyor.
-    if (this.browsing && settings.get('confirmedAt') !== null) return 'browse'
-    if (now() - (settings.get('peopleAt') ?? 0) >= WEEK) return 'people'
-    if (settings.get('confirmedAt') !== null) {
-      if (this.storiesDue() || people.storyDue()) return 'stories'
-      if (people.postTargets(1).length) return 'posts'
+    if (this.browsing && confirmed) return 'browse'
+    if ((scanning || this.listAsked || !confirmed) && now() - (settings.get('peopleAt') ?? 0) >= WEEK) return 'people'
+    if (confirmed) {
+      if (scanning) {
+        if (this.storiesDue() || people.storyDue()) return 'stories'
+        if (people.postTargets(1).length) return 'posts'
+        this.asked = null
+      }
       if (!this.olderResumesAt() && this.d.older.pending()) return 'older'
     }
-    return people.untyped(1).length ? 'types' : null
+    return (!this.manual || this.typing || !confirmed) && people.untyped(1).length ? 'types' : null
   }
 
   private storiesDue(): boolean {
     const { settings, people, now } = this.d
-    return people.counts().stories > 0 && now() - (settings.get('storiesAt') ?? 0) >= settings.get('storyHours') * 3600
+    if (!people.counts().stories) return false
+    if (this.manual) return this.asked?.stories === true
+    return now() - (settings.get('storiesAt') ?? 0) >= settings.get('storyHours') * 3600
   }
 
   /** Saatlik sınır dolduysa eski paylaşımların süreceği an. */
@@ -160,15 +192,43 @@ export class Scheduler {
   nextAt(): number | null {
     const { settings, people, now } = this.d
     if (settings.get('confirmedAt') === null || settings.get('paused') || settings.get('halt')) return null
-    const stories = people.counts().stories ? (settings.get('storiesAt') ?? 0) + settings.get('storyHours') * 3600 : Infinity
     const older = this.d.older.pending() ? this.olderResumesAt() ?? now() : Infinity
-    const at = Math.max(Math.min(stories, people.nextPostsAt() ?? Infinity, older), this.retryAt)
+    const stories = people.counts().stories ? (settings.get('storiesAt') ?? 0) + settings.get('storyHours') * 3600 : Infinity
+    const scan = this.manual ? (this.asked ? now() : Infinity) : Math.min(stories, people.nextPostsAt() ?? Infinity)
+    const at = Math.max(Math.min(scan, older), this.retryAt)
     return Number.isFinite(at) ? at : null
   }
 
+  lastScanAt(): number | null {
+    const row = this.d.db.prepare(`SELECT max(at) AS at FROM runs WHERE task IN ('stories', 'posts') AND result = 'ok'`).get()
+    return (row as { at: number | null }).at
+  }
+
+  /** Elle taramada durdurulan iş bırakılır; "Devam et" yalnızca sıradaki eski paylaşımları bekletir. */
   pause(paused: boolean) {
     this.d.settings.set('paused', paused)
-    if (paused) this.stop()
+    if (paused) {
+      if (this.manual) this.forget()
+      this.dropPause()
+      this.stop()
+    }
+    this.wake()
+  }
+
+  /** Kullanıcının elle başlattığı ve bitmeyen işler artık sürmez. */
+  forget() {
+    this.asked = null
+    this.listAsked = false
+    this.typing = false
+  }
+
+  /** Tarama aralığı; sıfır elle taramadır. O an süren tarama yarıda kalmaz. */
+  setStoryHours(hours: number) {
+    const task = this.activity?.task
+    const running = !this.manual && (task === 'stories' || task === 'posts') ? { stories: this.storiesDue() } : null
+    this.d.settings.set('storyHours', hours)
+    this.asked = hours === 0 ? this.asked ?? running : null
+    this.dropPause()
     this.wake()
   }
 
@@ -180,8 +240,9 @@ export class Scheduler {
   }
 
   scanNow() {
-    this.d.settings.set('storiesAt', null)
-    this.d.people.makePostsDue()
+    if (this.manual) this.asked = { stories: true }
+    else this.d.settings.set('storiesAt', null)
+    this.d.people.makePostsDue(this.manual ? POSTS_FRESH_MANUAL : POSTS_FRESH)
     this.retryAt = 0
     this.tray = null
     this.wake()
@@ -189,6 +250,7 @@ export class Scheduler {
 
   refreshPeople() {
     this.d.settings.set('peopleAt', null)
+    this.listAsked = true
     this.wake()
   }
 
@@ -283,6 +345,8 @@ export class Scheduler {
       const lost = this.d.people.finishFollowees(seen)
       if (lost.length) this.d.onLost?.(lost)
       this.d.settings.set('peopleAt', this.d.now())
+      this.listAsked = false
+      this.typing = true
       this.d.onChange('people')
     }
     this.d.onPeople?.()
@@ -343,6 +407,7 @@ export class Scheduler {
     }
     people.storiesChecked()
     if (everyone) settings.set('storiesAt', now())
+    if (everyone && this.asked) this.asked.stories = false
     this.d.onChange('people')
     return { ok: true }
   }

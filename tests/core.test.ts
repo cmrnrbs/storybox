@@ -117,6 +117,8 @@ let people: People
 let library: Library
 let older: Older
 let scheduler: Scheduler
+/** Uygulama kapanıp yeniden açılmış gibi yeni bir zamanlayıcı kurar. */
+let reopen: () => Scheduler
 let lost: string[][]
 
 beforeEach(() => {
@@ -130,11 +132,14 @@ beforeEach(() => {
   people = new People(db, settings, now)
   library = new Library(db, now)
   older = new Older(db, people, now)
+  // Aralıklı tarama; elle tarama aşağıda ayrıca denenir.
+  settings.set('storyHours', 8)
   engine = new FakeEngine(dir, now)
-  scheduler = new Scheduler({
+  reopen = () => new Scheduler({
     engine, db, settings, people, library, older, now, account: async () => account, root: () => dir, archive: 'a', onChange: () => {},
     onLost: (list) => lost.push(list.map((p) => p.username))
   })
+  scheduler = reopen()
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -356,6 +361,199 @@ describe('Zamanlama', () => {
     people.storiesSaved('2', time - 60)
     expect(people.storyTargets(new Map([['2', time - 60]]))).toEqual([])
     expect(people.storyTargets(new Map([['2', time]])).map((t) => t.id)).toEqual(['2'])
+  })
+})
+
+describe('Elle tarama', () => {
+  beforeEach(async () => {
+    scheduler.setStoryHours(0)
+    await scheduler.tick()
+    people.select(['1'], { stories: true, posts: true })
+    people.select(['2'], { stories: false, posts: false })
+    people.confirm()
+    engine.tray = [['1', time], ['2', time]]
+    engine.jobs = []
+  })
+  const add = (id: string) => {
+    people.select([id], { stories: true, posts: true })
+    scheduler.selectionChanged([id])
+  }
+
+  it('varsayılandır, aralık seçmiş olanın seçimi kalır', () => {
+    const db = openDatabase(':memory:')
+    expect(new Settings(db).get('storyHours')).toBe(0)
+    new Settings(db).set('storyHours', 12)
+    expect(new Settings(db).get('storyHours')).toBe(12)
+  })
+
+  it('istenmeden, haftalar geçse ve kişi eklense de hiçbir istek göndermez', async () => {
+    await scheduler.tick()
+    add('2')
+    time += 30 * DAY
+    await scheduler.tick()
+    scheduler = reopen()
+    await scheduler.tick()
+    expect(engine.jobs).toEqual([])
+    expect(scheduler.nextAt()).toBeNull()
+  })
+
+  it('istenince bir kez tarar, sonra yine bekler', async () => {
+    expect(scheduler.lastScanAt()).toBeNull()
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'stories', 'posts'])
+    expect([scheduler.lastScanAt(), scheduler.nextAt()]).toEqual([time, null])
+    time += 3 * DAY
+    await scheduler.tick()
+    expect(engine.modes()).toHaveLength(3)
+    engine.tray = [['1', time]]
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.modes().slice(3)).toEqual(['tray', 'stories', 'posts'])
+  })
+
+  it('art arda basınca son bir saatte bakılan paylaşımları yinelemez', async () => {
+    scheduler.scanNow()
+    await scheduler.tick()
+    engine.jobs = []
+    time += 1800
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray'])
+    time += 1800
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'tray', 'posts'])
+  })
+
+  it('bir haftayı geçen listeyi ve yeni gelenin türünü yalnızca taramayla birlikte yeniler', async () => {
+    engine.followees = [{ id: '5', username: 'yeni', is_private: false }, ...FOLLOWEES]
+    time += 8 * DAY
+    await scheduler.tick()
+    expect(engine.jobs).toEqual([])
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['following', 'tray', 'stories', 'posts', 'info'])
+  })
+
+  it('tarama sürerken eklenen kişi aynı taramaya girer', async () => {
+    engine.hold = async (job) => {
+      if (job.mode !== 'posts') return
+      engine.hold = null
+      add('2')
+    }
+    scheduler.scanNow()
+    await scheduler.tick()
+    expect(engine.downloads().map((j) => `${j.mode} ${j.people!.map((p) => p.id).join()}`)).toEqual(['stories 1', 'posts 1', 'stories 2', 'posts 2'])
+  })
+
+  it.each(['tray', 'stories', 'posts'] as const)('%s sırasında durdurulan tarama bırakılır; zamanla da yeniden açılınca da sürmez', async (mode) => {
+    engine.hold = async (job) => {
+      if (job.mode === mode) scheduler.pause(true)
+    }
+    scheduler.scanNow()
+    await scheduler.tick()
+    const ran = engine.jobs.length
+    expect(engine.modes().at(-1)).toBe(mode)
+    expect([settings.get('paused'), scheduler.nextAt()]).toEqual([false, null])
+    time += 2 * DAY
+    await scheduler.tick()
+    await reopen().tick()
+    expect(engine.jobs).toHaveLength(ran)
+  })
+
+  it('durdurulan liste yenilemesi kendiliğinden yinelenmez', async () => {
+    engine.hold = async () => scheduler.pause(true)
+    scheduler.refreshPeople()
+    await scheduler.tick()
+    time += DAY
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['following'])
+    engine.hold = null
+    scheduler.refreshPeople()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['following', 'following'])
+  })
+
+  it('yarıda kalan hesap türlerini kendiliğinden okumayı sürdürmez', async () => {
+    engine.followees = [{ id: '5', username: 'yeni', is_private: false }, ...FOLLOWEES]
+    engine.hold = async (job) => {
+      if (job.mode === 'info') scheduler.pause(true)
+    }
+    scheduler.refreshPeople()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['following', 'info'])
+    engine.hold = null
+    time += DAY
+    await scheduler.tick()
+    scheduler = reopen()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['following', 'info'])
+  })
+
+  it('seçilen eski paylaşımlar iner, sırası bekletilir ve sürdürülür; yeni içerik taranmaz', async () => {
+    engine.pages = [['A', 'B'], ['C'], ['D'], ['E']]
+    engine.between = () => scheduler.pause(true)
+    older.everything('1')
+    await scheduler.tick()
+    expect(settings.get('paused')).toBe(true)
+    expect(older.state('1').everything).toBe('running')
+    engine.between = null
+    scheduler.pause(false)
+    await scheduler.tick()
+    expect(older.state('1').everything).toBe('done')
+    expect(new Set(engine.modes())).toEqual(new Set(['older']))
+  })
+
+  it('internet kesilince istenen taramayı sürdürür', async () => {
+    engine.stop = { mode: 'tray', reason: 'network' }
+    scheduler.scanNow()
+    await scheduler.tick()
+    engine.stop = null
+    expect(scheduler.nextAt()).toBe(time + 15 * 60)
+    time += 15 * 60
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'tray', 'stories', 'posts'])
+  })
+
+  it('engelde durur; yalnızca kullanıcı devam deyince kaldığı taramayı bitirir', async () => {
+    engine.stop = { mode: 'tray', reason: 'limit' }
+    scheduler.scanNow()
+    await scheduler.tick()
+    engine.stop = null
+    time += DAY
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray'])
+    scheduler.resume()
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'tray', 'stories', 'posts'])
+  })
+
+  it('duraklatılmış eski kurulum elle taramada "Devam et"e takılmaz ve kendiliğinden başlamaz', async () => {
+    settings.set('paused', true)
+    scheduler = reopen()
+    await scheduler.tick()
+    expect(settings.get('paused')).toBe(false)
+    expect(engine.jobs).toEqual([])
+  })
+
+  it('aralıktan elle taramaya geçince süren tarama biter, yenisi başlamaz', async () => {
+    scheduler.setStoryHours(4)
+    engine.hold = async (job) => {
+      if (job.mode === 'stories') scheduler.setStoryHours(0)
+    }
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'stories', 'posts'])
+    time += 5 * DAY
+    await scheduler.tick()
+    expect(engine.modes()).toHaveLength(3)
+  })
+
+  it('aralık seçilince geciken tarama başlar', async () => {
+    scheduler.setStoryHours(12)
+    await scheduler.tick()
+    expect(engine.modes()).toEqual(['tray', 'stories', 'posts'])
+    expect(scheduler.nextAt()).toBe(time + 12 * 3600)
   })
 })
 

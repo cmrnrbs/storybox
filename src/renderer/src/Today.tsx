@@ -49,6 +49,7 @@ export function Today({ state, open, go }: PageProps) {
           <p>
             {activity ? `${TASK[activity.task]}${progress(activity) ? `: ${progress(activity)}` : ''}. Uygulamayı kapatsan da arka planda sürer.`
               : state.selected.people === 0 ? 'Şu an seçili kimse yok.'
+              : state.settings.storyHours === 0 ? 'Seçtiğin kişilerin yeni içerikleri için “Şimdi tara”ya bas.'
               : `Seçtiğin kişiler paylaştıkça burada görünecek.${state.nextAt ? ` Sonraki tarama ${upcoming(state.nextAt)}.` : ''}`}
           </p>
           {state.selected.people === 0 && <button className="primary" onClick={() => go({ name: 'people' })}>Kişi seç</button>}

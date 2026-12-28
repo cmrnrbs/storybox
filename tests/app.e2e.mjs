@@ -42,7 +42,7 @@ try {
   const settled = async () => {
     for (let i = 0; i < 80; i++) {
       const s = await page.evaluate(() => window.api.state())
-      if (!s.activity && s.peopleLoaded && !s.untyped && (!s.confirmed || (s.lastScanAt && s.nextAt > Date.now() / 1000))) return
+      if (!s.activity && s.peopleLoaded && !s.untyped && (!s.confirmed || (s.lastScanAt && (s.settings.storyHours ? s.nextAt > Date.now() / 1000 : s.nextAt === null)))) return
       await page.waitForTimeout(100)
     }
     throw new Error('tarama bitmedi')
@@ -88,7 +88,7 @@ try {
   assert.ok(selected < 48)
   assert.equal(existsSync(archive), false, 'onaydan önce hiçbir şey inmemeli')
 
-  // Onay: tıklamadan, kendiliğinden iner.
+  // Onay ilk taramayı başlatır.
   await button('Arşivi başlat').click()
   await page.locator('.story').first().waitFor()
   await settled()
@@ -150,12 +150,66 @@ try {
   assert.ok(await page.getByLabel('Kişi ara').evaluate((x) => x === document.activeElement), 'kısayol aramaya götürmeli')
   assert.equal(await page.getByLabel('Sırala').inputValue(), 'oldest')
   await page.getByLabel('Sırala').selectOption({ label: 'A → Z' })
+
+  // Elle tarama varsayılandır: kişi eklemek ya da profil açmak Instagram'a istek göndermez, yalnızca "Şimdi tara" indirir.
+  const aside = page.locator('aside')
+  const visit = async (who) => {
+    await page.getByRole('navigation').getByRole('button', { name: /Kişiler/ }).click()
+    await button(`${who} profilini aç`, true).click()
+    await page.getByRole('heading', { level: 1 }).waitFor()
+  }
+  const question = page.getByRole('dialog', { name: 'Eski paylaşımları da indirelim mi?' })
+  const quiet = async (what) => {
+    const before = await page.evaluate(async () => (await window.api.state()).runs.length)
+    for (let i = 0; i < 8; i++) {
+      assert.equal((await page.evaluate(() => window.api.state())).activity, null, `${what} iş başlatmamalı`)
+      await page.waitForTimeout(100)
+    }
+    assert.equal(await page.evaluate(async () => (await window.api.state()).runs.length), before)
+  }
+  await aside.getByText('Elle tarama').waitFor()
+  await aside.getByText('Son tarama az önce').waitFor()
+  assert.equal(await button('Duraklat').count(), 0, 'elle taramada boştayken duraklatılacak bir şey yok')
+  const late = page.locator('.card').filter({ hasText: 'ipek.yildiz18' }).first()
+  await late.locator('.pick').click()
+  await late.getByText('Bekliyor').waitFor()
+  await quiet('kişi eklemek')
+  assert.equal(existsSync(join(archive, 'ipek.yildiz18')), false)
+  await shot('20-elle-kisi')
+  await button('Şimdi tara').click()
+  await late.locator('.archive').waitFor()
+  await settled()
+  await late.locator('.pick').click()
+  await visit('ipek.yildiz18')
+  await question.getByText('eskiden yaptığı paylaşımları da arşivine ekleyebilirsin').waitFor()
+  await quiet('profil açmak')
+  await shot('21-elle-soru')
+  await page.keyboard.press('Escape')
+  await question.waitFor({ state: 'detached' })
+  await app.evaluate(() => void (process.env.FAKE_DELAY = '350'))
+  await button('Şimdi tara').click()
+  await until('elle tarama', async () => (await window.api.state()).activity?.task === 'stories')
+  await shot('22-elle-suruyor')
+  await button('Durdur').click()
+  await aside.getByText('Elle tarama').waitFor()
+  await app.evaluate(() => void delete process.env.FAKE_DELAY)
+  await quiet('durdurmak')
+  assert.equal(await button('Devam et').count(), 0)
+  await page.getByRole('navigation').getByRole('button', { name: 'Ayarlar' }).click()
+  const every = page.getByRole('group', { name: 'Tarama sıklığı' })
+  assert.equal(await every.getByRole('button', { name: 'Elle' }).getAttribute('aria-pressed'), 'true')
+  await shot('23-elle-ayarlar')
+
+  // Aralık seçilince kendiliğinden taramaya döner; testin kalanı böyle sürer.
+  await every.getByRole('button', { name: '8 saatte bir' }).click()
+  await aside.getByText(/^Sonraki tarama/).waitFor()
+  await settled()
+  await page.getByRole('navigation').getByRole('button', { name: /Kişiler/ }).click()
   await button('ayse.yildiz arşivi, 6 dosya').click()
   await page.getByText('Hikâyeleri indir', { exact: true }).waitFor()
 
   // Eski paylaşımlar: profil ilk açıldığında sorulur, seçilene kadar hiçbiri inmez.
   const old = (who) => (existsSync(join(archive, who, 'paylasimlar')) ? readdirSync(join(archive, who, 'paylasimlar')) : []).filter((n) => n.startsWith('E')).sort()
-  const question = page.getByRole('dialog', { name: 'Eski paylaşımları da indirelim mi?' })
   await question.getByText('hesabında 40 paylaşım var, 3 tanesi arşivinde').waitFor()
   await shot('16-soru')
   await question.getByRole('button', { name: /^Seçerek indir/ }).click()
@@ -194,11 +248,6 @@ try {
   assert.equal(old('ayse.yildiz').length, 3, 'pencereyi kapatmak indirme başlatmamalı')
 
   // Dosyası ve seçimi olmayan kişinin profili de açılır; "hepsi" seçimini değiştirmeden iner, durdurulur, sürer.
-  const visit = async (who) => {
-    await page.getByRole('navigation').getByRole('button', { name: /Kişiler/ }).click()
-    await button(`${who} profilini aç`, true).click()
-    await page.getByRole('heading', { level: 1 }).waitFor()
-  }
   await app.evaluate(() => void (process.env.FAKE_DELAY = '500'))
   await visit('ipek.yildiz')
   await question.getByRole('button', { name: /^Hepsini indir/ }).click()
@@ -338,6 +387,11 @@ try {
       if (width === 860) await shot(`dar-${name}`)
     }
   }
+  // Duraklatılmış uygulama elle taramaya geçince "Devam et"e takılıp kalmaz.
+  await every.getByRole('button', { name: 'Elle' }).click()
+  await aside.getByText('Elle tarama').waitFor()
+  assert.equal(await button('Devam et').count(), 0)
+  await quiet('elle taramaya geçmek')
   assert.deepEqual(errors, [])
   console.log(`uygulama testi geçti (${theme})`)
 } catch (error) {

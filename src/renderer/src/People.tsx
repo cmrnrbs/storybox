@@ -6,7 +6,7 @@ import { Brand, Face, PostsIcon, Thumb } from './bits'
 import { useLive } from './live'
 import { Bar } from './Shell'
 import { saveSort, savedSort, SORTS, type Sort } from './sort'
-import { compact, count, dailyMinutes, duration, KIND, progress, search, TASK } from './text'
+import { compact, count, scanMinutes, duration, KIND, progress, search, TASK } from './text'
 
 const FILTERS: { id: string; label: string; test: (p: Person) => boolean; optional?: boolean }[] = [
   { id: 'all', label: 'Hepsi', test: () => true },
@@ -44,6 +44,7 @@ export function People({ state, go }: PageProps) {
   const loading = activity?.task === 'people' || activity?.task === 'types'
   const setAll = (on: boolean) => window.api.select(shown.map((p) => p.id), { stories: on, posts: on })
   const { selected, settings, archive } = state
+  const manual = settings.storyHours === 0
   const sorting = (
     <label className="sort">
       <ArrowDownUp size={16} aria-hidden /><span>Sırala</span>
@@ -62,6 +63,7 @@ export function People({ state, go }: PageProps) {
           <p>
             {setup
               ? 'Kişisel hesapları senin için seçtik. İstemediğini kapat, istediğini aç. Sen başlatana kadar hiçbir şey inmez.'
+              : manual ? `${count(selected.people)} kişi seçili. Yeni içerikleri “Şimdi tara” deyince iner.`
               : `${count(selected.people)} kişinin içerikleri kendiliğinden iniyor. Buradaki değişiklik hemen geçerli olur.`}
           </p>
         </div>
@@ -110,7 +112,7 @@ export function People({ state, go }: PageProps) {
         <p className="none">{all.length ? 'Bu aramaya uyan kimse yok.' : 'Takip listen geliyor. İlk kişiler birkaç saniye içinde görünür.'}</p>
       )}
       <ul className="cards">
-        {shown.map((p) => <Card key={p.id} person={p} open={setup ? undefined : () => go({ name: 'person', id: p.id })} />)}
+        {shown.map((p) => <Card key={p.id} person={p} idle={manual && !activity} open={setup ? undefined : () => go({ name: 'person', id: p.id })} />)}
       </ul>
 
       {setup && (
@@ -121,7 +123,8 @@ export function People({ state, go }: PageProps) {
             <span>
               {state.untyped > 0
                 ? `${count(state.untyped)} hesabın türü henüz okunmadı. Beklemeden başlayabilirsin, sonrakiler öneri olarak gelir.`
-                : `Arka planda günde yaklaşık ${duration(dailyMinutes(selected.stories, selected.posts, settings.storyHours))} çalışır.`}
+                : manual ? `Bir tarama yaklaşık ${duration(scanMinutes(selected.stories, selected.posts))} sürer. Sonraki taramaları sen başlatırsın.`
+                : `Arka planda günde yaklaşık ${duration(scanMinutes(selected.stories, selected.posts, 24 / settings.storyHours))} çalışır.`}
             </span>
           </div>
           <button className="primary large" disabled={!selected.people || !state.peopleLoaded} onClick={() => window.api.confirm().then(() => go({ name: 'today' }))}>
@@ -133,10 +136,11 @@ export function People({ state, go }: PageProps) {
   )
 }
 
-const same = (a: { person: Person; open?: unknown }, b: { person: Person; open?: unknown }) =>
-  !a.open === !b.open && JSON.stringify(a.person) === JSON.stringify(b.person)
+interface CardProps { person: Person; idle: boolean; open?: () => void }
+const same = (a: CardProps, b: CardProps) =>
+  !a.open === !b.open && a.idle === b.idle && JSON.stringify(a.person) === JSON.stringify(b.person)
 
-const Card = memo(function Card({ person: p, open }: { person: Person; open?: () => void }) {
+const Card = memo(function Card({ person: p, idle, open }: CardProps) {
   const on = p.stories || p.posts
   const set = (change: { stories?: boolean; posts?: boolean }) => window.api.select([p.id], change)
   return (
@@ -148,7 +152,7 @@ const Card = memo(function Card({ person: p, open }: { person: Person; open?: ()
           <span className="line">
             {p.name && <span>{p.name}</span>}
             <span className="kind">{KIND[p.kind]}{p.followers !== null && p.kind !== 'personal' ? `, ${compact(p.followers)} takipçi` : ''}</span>
-            {p.waiting && <em>Sırada</em>}
+            {p.waiting && <em>{idle ? 'Bekliyor' : 'Sırada'}</em>}
           </span>
         </span>
       </button>

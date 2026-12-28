@@ -22,10 +22,12 @@ export function OlderAsk({ person, older, state, all, pick, close }: {
   person: Person; older: OlderState; state: AppState; all: () => void; pick: () => void; close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  // Elle taramada profil açmak Instagram'a istek göndermez; sayı, indirme seçilince öğrenilir.
+  const manual = state.settings.storyHours === 0
   useEffect(() => {
     dialog.current?.showModal()
     dialog.current?.focus()
-    if (older.total === null) void window.api.olderCount(person.id)
+    if (older.total === null && !manual) void window.api.olderCount(person.id)
   }, [])
   const left = older.total === null ? null : Math.max(0, older.total - older.saved)
   return (
@@ -33,7 +35,7 @@ export function OlderAsk({ person, older, state, all, pick, close }: {
       <div className="in-ask">
         <Face on id={person.id} name={person.username} at={person.avatar} size={64} />
         <h2 id="ask-title">Eski paylaşımları da indirelim mi?</h2>
-        <p><b>{person.username}</b> {older.total !== null ? `hesabında ${count(older.total)} paylaşım var, ${inArchive(older)}.` : stuck(state) ? 'hesabındaki paylaşım sayısı henüz bilinmiyor.' : 'hesabındaki paylaşım sayısına bakılıyor…'}</p>
+        <p><b>{person.username}</b> {older.total !== null ? `hesabında ${count(older.total)} paylaşım var, ${inArchive(older)}.` : manual ? 'hesabının eskiden yaptığı paylaşımları da arşivine ekleyebilirsin.' : stuck(state) ? 'hesabındaki paylaşım sayısı henüz bilinmiyor.' : 'hesabındaki paylaşım sayısına bakılıyor…'}</p>
         <div className="choices">
           <button onClick={all}>
             <Images size={24} strokeWidth={1.8} aria-hidden />
@@ -47,8 +49,8 @@ export function OlderAsk({ person, older, state, all, pick, close }: {
           </button>
         </div>
         <button className="later" onClick={close}>Şimdi değil</button>
-        {/* Bu yanıt yeni paylaşımların otomatik inmesini değiştirmez. */}
-        <small>{person.posts ? 'Yeni paylaşımları zaten kendiliğinden iniyor.' : 'Yeni paylaşımların otomatik inmesi kapalı; bu seçim onu değiştirmez.'}</small>
+        {/* Bu yanıt yeni paylaşımların inmesini değiştirmez. */}
+        <small>{!person.posts ? 'Yeni paylaşımlarının inmesi kapalı; bu seçim onu değiştirmez.' : manual ? 'Yeni paylaşımları zaten her taramada iniyor.' : 'Yeni paylaşımları zaten kendiliğinden iniyor.'}</small>
       </div>
     </dialog>
   )

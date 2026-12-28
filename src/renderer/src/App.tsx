@@ -77,7 +77,7 @@ function Welcome() {
       <section>
         <Brand />
         <h1>Hikâyeler 24&nbsp;saatte silinir. Seninkiler kalsın.</h1>
-        <p>Seçtiğin arkadaşlarının hikâye ve paylaşımları kendiliğinden bilgisayarına iner. Hiçbiri buradan dışarı çıkmaz.</p>
+        <p>Seçtiğin arkadaşlarının hikâye ve paylaşımları bilgisayarına iner. Hiçbiri buradan dışarı çıkmaz.</p>
         <button
           className="primary large" disabled={busy}
           onClick={async () => {

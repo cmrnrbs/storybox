@@ -79,8 +79,8 @@ export function upcoming(seconds: number) {
 }
 
 /** Bir istek ortalama 10,5 saniye (438 kişilik gerçek listede ölçüldü). */
-export function dailyMinutes(stories: number, posts: number, storyHours: number) {
-  const requests = posts * 1.2 + stories * 0.4 * (24 / storyHours)
+export function scanMinutes(stories: number, posts: number, storyScans = 1) {
+  const requests = posts * 1.2 + stories * 0.4 * storyScans
   return Math.max(5, Math.round((requests * 10.5) / 60 / 5) * 5)
 }
 export const duration = (minutes: number) =>

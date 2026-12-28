@@ -1,10 +1,10 @@
-import { CalendarHeart, CircleAlert, Pause, Play, RefreshCw, Settings, Sparkles, TriangleAlert, UserRoundX, UsersRound } from 'lucide-react'
+import { CalendarHeart, CircleAlert, Pause, Play, RefreshCw, Settings, Sparkles, Square, TriangleAlert, UserRoundX, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { nameList } from '../../shared/names'
 import type { AppState } from '../../shared/types'
 import type { Page } from './App'
 import { Brand } from './bits'
-import { count, progress, STOPPED, TASK, upcoming } from './text'
+import { ago, count, progress, STOPPED, TASK, upcoming } from './text'
 
 const NAV = [
   { name: 'today', label: 'Bugün', icon: Sparkles },
@@ -33,12 +33,16 @@ export function Sidebar({ state, page, go }: { state: AppState; page: Page; go: 
 }
 
 function Status({ state }: { state: AppState }) {
-  const { activity, paused, halt } = state
-  const title = halt ? 'Tarama durdu' : paused ? 'Duraklatıldı' : !state.loggedIn ? 'Oturum kapalı' : activity ? TASK[activity.task] : 'Arşiv güncel'
+  const { activity, paused, halt, nextAt, lastScanAt } = state
+  const manual = state.settings.storyHours === 0
+  const title = halt ? 'Tarama durdu' : paused ? 'Duraklatıldı' : !state.loggedIn ? 'Oturum kapalı' : activity ? TASK[activity.task] : manual ? 'Elle tarama' : 'Arşiv güncel'
   const detail = halt || !state.loggedIn ? 'Yukarıdaki uyarıya bak'
     : paused ? 'Yeni içerik indirilmiyor'
     : activity ? [progress(activity), activity.files && `${count(activity.files)} yeni`].filter(Boolean).join(', ')
-    : state.nextAt ? `Sonraki tarama ${upcoming(state.nextAt)}` : 'Kişi seçince tarama başlar'
+    : manual ? (nextAt ? `Devamı ${upcoming(nextAt)}` : !state.selected.people ? 'Önce kişi seç' : lastScanAt ? `Son tarama ${ago(lastScanAt)}` : 'Henüz tarama yapılmadı')
+    : nextAt ? `Sonraki tarama ${upcoming(nextAt)}` : 'Kişi seçince tarama başlar'
+  // Elle taramada süren iş durdurulur, beklemeye alınmaz. Yalnızca eski paylaşımların sırası bekletilebilir.
+  const stop = manual && activity !== null && activity.task !== 'older'
   return (
     <div className="status" data-kind={halt || !state.loggedIn ? 'bad' : paused ? 'paused' : activity ? 'busy' : 'ok'}>
       <strong>{title}{halt || !state.loggedIn ? <CircleAlert size={18} aria-hidden /> : paused ? <Pause size={18} fill="currentColor" aria-hidden /> : null}</strong>
@@ -47,10 +51,11 @@ function Status({ state }: { state: AppState }) {
       {state.loggedIn && !halt && (
         <div>
           {!activity && !paused && state.selected.people > 0 && (
-            <button className="primary" onClick={() => window.api.scanNow()}><RefreshCw size={15} aria-hidden />Şimdi tara</button>
+            <button className="primary wide" onClick={() => window.api.scanNow()}><RefreshCw size={15} aria-hidden />Şimdi tara</button>
           )}
           {paused ? <button className="primary wide" onClick={() => window.api.pause(false)}><Play size={15} fill="currentColor" aria-hidden />Devam et</button>
-            : <button aria-label="Duraklat" title="Duraklat" onClick={() => window.api.pause(true)}><Pause size={15} fill="currentColor" aria-hidden /></button>}
+            : stop ? <button className="wide" onClick={() => window.api.pause(true)}><Square size={13} fill="currentColor" aria-hidden />Durdur</button>
+            : (!manual || activity || nextAt) && <button aria-label="Duraklat" title="Duraklat" onClick={() => window.api.pause(true)}><Pause size={15} fill="currentColor" aria-hidden /></button>}
         </div>
       )}
     </div>

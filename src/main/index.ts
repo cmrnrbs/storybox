@@ -109,7 +109,7 @@ function start() {
       halt: settings.get('halt'),
       activity: scheduler.activity && { ...scheduler.activity },
       nextAt: scheduler.nextAt(),
-      lastScanAt: settings.get('storiesAt'),
+      lastScanAt: scheduler.lastScanAt(),
       peopleLoaded: settings.get('peopleAt') !== null,
       untyped: people.untyped().length,
       suggested,
@@ -139,6 +139,7 @@ function start() {
     },
     logout: async () => {
       await logout()
+      scheduler.forget()
       scheduler.stop()
       changed('state')
     },
@@ -155,7 +156,8 @@ function start() {
     confirm: () => {
       people.confirm()
       changed('people')
-      scheduler.wake()
+      // "Arşivi başlat" ilk taramayı da başlatır; elle taramada sonrakileri kullanıcı ister.
+      scheduler.scanNow()
     },
     refreshPeople: () => scheduler.refreshPeople(),
     dismissLost: () => {
@@ -235,8 +237,7 @@ function start() {
       changed('state')
     },
     setStoryHours: (hours) => {
-      if ([4, 8, 12].includes(hours)) settings.set('storyHours', hours)
-      scheduler.wake()
+      if ([0, 4, 8, 12].includes(hours)) scheduler.setStoryHours(hours)
     },
     setOpenAtLogin: (open) => {
       if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: open === true, args: ['--gizli'] })
@@ -361,18 +362,23 @@ function start() {
 
   function updateTray() {
     const paused = settings.get('paused')
+    const manual = settings.get('storyHours') === 0
     const { activity } = scheduler
     const line = settings.get('halt') ? 'Durdu, ilgilenmen gerekiyor'
       : paused ? 'Duraklatıldı'
       : activity ? { people: 'Takip listesi alınıyor', types: 'Hesap türleri okunuyor', stories: 'Hikâyeler taranıyor', posts: 'Paylaşımlar taranıyor', browse: 'Eski paylaşımlar listeleniyor', older: 'Eski paylaşımlar iniyor' }[activity.task]
-      : 'Arşiv güncel'
+      : manual ? 'Elle tarama' : 'Arşiv güncel'
     tray?.setContextMenu(
       Menu.buildFromTemplate([
         { label: line, enabled: false },
         { type: 'separator' },
         { label: 'StoryBox’ı aç', click: show },
         { label: 'Şimdi tara', enabled: !activity && !paused && settings.get('confirmedAt') !== null, click: () => scheduler.scanNow() },
-        { label: paused ? 'Devam et' : 'Duraklat', click: () => scheduler.pause(!paused) },
+        {
+          label: paused ? 'Devam et' : manual && activity?.task !== 'older' ? 'Durdur' : 'Duraklat',
+          enabled: paused || !manual || activity !== null || scheduler.nextAt() !== null,
+          click: () => scheduler.pause(!paused)
+        },
         { type: 'separator' },
         { label: 'Çık', click: () => app.quit() }
       ])

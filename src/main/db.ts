@@ -115,6 +115,7 @@ export interface Stored {
   paused: boolean
   halt: { reason: import('../shared/types').StopReason; at: number } | null
   folder: string | null
+  /** Hikâyelere kaç saatte bir bakılacağı. Sıfır: elle, yalnızca kullanıcı isteyince. */
   storyHours: number
   peopleAt: number | null
   storiesAt: number | null
@@ -125,7 +126,7 @@ export interface Stored {
 }
 
 const DEFAULTS: Stored = {
-  confirmedAt: null, paused: false, halt: null, folder: null, storyHours: 8, peopleAt: null, storiesAt: null, account: null,
+  confirmedAt: null, paused: false, halt: null, folder: null, storyHours: 0, peopleAt: null, storiesAt: null, account: null,
   hideNoticed: false
 }
 

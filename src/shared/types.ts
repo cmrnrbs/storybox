@@ -207,6 +207,7 @@ export interface AppState {
   archive: { files: number; bytes: number; today: number }
   /** Bugün sayfasındaki izlenmemiş hikâye sayısı. */
   unseen: number
+  /** storyHours sıfırsa tarama elle yapılır. */
   settings: { folder: string; storyHours: number; openAtLogin: boolean }
   /** Uygulamanın kendi sürümü. */
   version: string

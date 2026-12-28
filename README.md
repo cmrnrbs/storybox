@@ -7,7 +7,7 @@
   <img src="docs/bugun-acik.png" alt="Bugün sayfası: yeni hikâyeler ve paylaşımlar">
 </picture>
 
-Hikâyeler 24 saatte silinir. StoryBox, seçtiğin kişilerin hikâyelerini ve yeni paylaşımlarını arka planda kendiliğinden indirir. Çoklu paylaşımların bütün fotoğraf ve videoları alınır. Arşiv yalnızca senin bilgisayarında durur ve internetsiz açılır.
+Hikâyeler 24 saatte silinir. StoryBox, seçtiğin kişilerin hikâyelerini ve yeni paylaşımlarını sen “Şimdi tara” deyince ya da istersen belirli aralıklarla kendiliğinden indirir. Çoklu paylaşımların bütün fotoğraf ve videoları alınır. Arşiv yalnızca senin bilgisayarında durur ve internetsiz açılır.
 
 *StoryBox is a desktop app that archives Instagram stories and posts from people you follow. The interface is in Turkish.*
 
@@ -23,7 +23,7 @@ Uygulamada ücretli geliştirici sertifikası olmadığı için iki sistem de il
 ## Neler yapar
 
 - **Kişileri sen seçersin.** Takip listen gelir; kişisel hesaplar önerilir, işletmeler kapalı başlar. Sen onaylayana kadar hiçbir şey inmez.
-- **Kendiliğinden indirir.** Hikâyelere 4, 8 ya da 12 saatte bir, paylaşımlara günde bir bakar.
+- **Ne zaman bakacağını sen belirlersin.** Başlangıçta yalnızca “Şimdi tara” deyince indirir. İstersen Ayarlar'dan 4, 8 ya da 12 saatte bir kendiliğinden bakmasını seçebilirsin.
 - **Eski paylaşımları da alır.** Bir kişinin bütün paylaşımlarını indirebilir ya da pencereden tek tek seçebilirsin.
 - **Arşivini gezdirir.** Tam ekran hikâye oynatıcı, çoklu paylaşım görüntüleyici, takvim ve "geçen yıllarda bugün" sayfası var.
 - **Dosyaların senindir.** Fotoğraf ve videolar kişi ve tarih klasörlerinde, sıradan dosyalar olarak durur.
@@ -39,7 +39,7 @@ Ekran görüntülerindeki kişiler ve içerikler uydurmadır.
 
 ## Kullanmadan önce bil
 
-- **Hesap riski var.** Otomatik indirme Instagram'ın kurallarına aykırıdır. Hesabın uyarı alabilir, kısıtlanabilir ya da kapatılabilir. Uygulama istekler arasında yaklaşık 10 saniye bekler; bu riski azaltır ama sıfırlamaz.
+- **Hesap riski var.** Otomatik indirme Instagram'ın kurallarına aykırıdır. Hesabın uyarı alabilir, kısıtlanabilir ya da kapatılabilir. Uygulama istekler arasında yaklaşık 10 saniye bekler; elle tarama da istek sayısını düşürür. Bunlar riski azaltabilir ama sıfırlamaz; elle başlatılan tarama da otomatik indirme sayılır.
 - **Engel aşmaz.** Instagram doğrulama ister ya da istekleri sınırlarsa durur ve sana haber verir.
 - **İçerik başkalarınındır.** İndirdiklerin sahiplerine aittir. İzinsiz paylaşma, yeniden yayınlama; yaşadığın yerin telif ve kişisel veri kurallarına uymak sana düşer.
 - **Instagram ile bağlantısı yoktur.** StoryBox bağımsız bir projedir, Instagram ya da Meta tarafından yapılmamış ve onaylanmamıştır. Instagram, Meta'nın markasıdır.

@@ -327,9 +327,9 @@ export class People {
     return this.confirmed && row.at !== null ? row.at + 86400 : null
   }
 
-  /** Kullanıcı "şimdi tara" deyince, son altı saatte bakılmamış herkesin sırası gelir. */
-  makePostsDue() {
-    this.db.prepare('UPDATE people SET posts_tried_at = 0 WHERE posts_tried_at <= ?').run(this.now() - 6 * 3600)
+  /** Kullanıcı "şimdi tara" deyince, bu süre içinde bakılmamış herkesin sırası gelir. */
+  makePostsDue(fresh: number) {
+    this.db.prepare('UPDATE people SET posts_tried_at = 0 WHERE posts_tried_at <= ?').run(this.now() - fresh)
   }
 
   avatarsToFetch(): { id: string; url: string }[] {

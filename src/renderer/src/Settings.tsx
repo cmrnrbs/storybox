@@ -17,6 +17,7 @@ export function Settings({ state }: PageProps) {
   const [updating, setUpdating] = useState(false)
   const [note, setNote] = useState('')
   const [leaving, setLeaving] = useState(false)
+  const manual = settings.storyHours === 0
   const update = async () => {
     setUpdating(true)
     const { status, version } = await window.api.updateEngine()
@@ -35,17 +36,21 @@ export function Settings({ state }: PageProps) {
       <section>
         <h2>Tarama</h2>
         <div className="row">
-          <div><strong>Hikâye taraması</strong><p>Hikâyeler 24 saatte silindiği için günde en az iki kez bakılır. Paylaşımlara günde bir kez bakılır.</p></div>
-          <div className="segments-pick" role="group" aria-label="Hikâye tarama aralığı">
-            {[4, 8, 12].map((h) => <button key={h} aria-pressed={settings.storyHours === h} onClick={() => window.api.setStoryHours(h)}>{h} saatte bir</button>)}
+          <div>
+            <strong>Tarama sıklığı</strong>
+            <p>{manual ? 'Yeni içerikler yalnızca “Şimdi tara”ya basınca iner. Hikâyeler 24 saatte silindiği için bakmadığın günlerinki kaçar.'
+              : 'Hikâyelere bu aralıkla, paylaşımlara günde bir kez kendiliğinden bakılır. Sık bakmak hesabının uyarı alma riskini artırabilir.'}</p>
+          </div>
+          <div className="segments-pick" role="group" aria-label="Tarama sıklığı">
+            {[0, 4, 8, 12].map((h) => <button key={h} aria-pressed={settings.storyHours === h} onClick={() => window.api.setStoryHours(h)}>{h ? `${h} saatte bir` : 'Elle'}</button>)}
           </div>
         </div>
         <div className="row">
-          <div><strong>Bilgisayar açılınca başlat</strong><p>Pencere açılmadan arka planda çalışır. Kapalı kalan günlerin hikâyeleri sonradan alınamaz.</p></div>
+          <div><strong>Bilgisayar açılınca başlat</strong><p>{manual ? 'Pencere açılmadan simgesi hazır bekler, kendiliğinden tarama başlamaz.' : 'Pencere açılmadan arka planda çalışır. Kapalı kalan günlerin hikâyeleri sonradan alınamaz.'}</p></div>
           <Switch on={settings.openAtLogin} label="Bilgisayar açılınca başlat" onChange={(on) => window.api.setOpenAtLogin(on)} />
         </div>
         <div className="row">
-          <div><strong>Takip listesi</strong><p>Haftada bir kendiliğinden yenilenir. Yeni takip ettiklerin sen açana kadar indirilmez.</p></div>
+          <div><strong>Takip listesi</strong><p>{manual ? 'Bir haftayı geçtiyse taramadan önce yenilenir.' : 'Haftada bir kendiliğinden yenilenir.'} Yeni takip ettiklerin sen açana kadar indirilmez.</p></div>
           <button disabled={!!state.activity} onClick={() => window.api.refreshPeople()}><RefreshCw size={16} aria-hidden />Şimdi yenile</button>
         </div>
       </section>
