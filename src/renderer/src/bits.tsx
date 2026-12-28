@@ -102,12 +102,6 @@ export const ViewerTitle = ({ children }: { children: string }) => (
   <p className="viewer-title"><Logo size={34} /><b>StoryBox</b><span>{children}</span></p>
 )
 
-export const CameraIcon = ({ size = 20 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-    <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" /><circle cx="12" cy="12" r="4.4" /><circle cx="17.3" cy="6.7" r=".6" fill="currentColor" />
-  </svg>
-)
-
 const cloud = (x: number, y: number, w: number) =>
   `M${x} ${y}q${w * 0.06} ${-w * 0.16} ${w * 0.24} ${-w * 0.13}q${w * 0.1} ${-w * 0.2} ${w * 0.3} ${-w * 0.08}q${w * 0.16} ${-w * 0.08} ${w * 0.22} ${w * 0.08}q${w * 0.2} ${-w * 0.02} ${w * 0.24} ${w * 0.13}Z`
 

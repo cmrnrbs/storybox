@@ -1,7 +1,7 @@
 {
   "name": "storybox",
   "productName": "StoryBox",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Seçtiğin kişilerin Instagram hikâye ve paylaşımlarını bilgisayarında saklayan kişisel arşiv",
   "license": "GPL-2.0-only",

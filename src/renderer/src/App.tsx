@@ -1,7 +1,8 @@
+import { LogIn } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { AppState, Entry } from '../../shared/types'
-import { Brand, CameraIcon, Prints } from './bits'
+import { Brand, Prints } from './bits'
 import { useLive } from './live'
 import { Memories } from './Memories'
 import { People } from './People'
@@ -84,7 +85,7 @@ function Welcome() {
             await window.api.login().finally(() => setBusy(false))
           }}
         >
-          <CameraIcon />{busy ? 'Giriş penceresi açık' : 'Instagram ile giriş yap'}
+          <LogIn size={20} />{busy ? 'Giriş penceresi açık' : 'Instagram ile giriş yap'}
         </button>
         <p className="small">Şifreni Instagram’ın kendi sayfasına yazarsın; uygulama onu okumaz ve kaydetmez.</p>
         <p className="small">Otomatik indirme Instagram kurallarına aykırıdır ve hesabının kısıtlanmasına yol açabilir.</p>

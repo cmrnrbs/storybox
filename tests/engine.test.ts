@@ -85,11 +85,13 @@ describe('Engine', () => {
 const root = join(import.meta.dirname, '..', 'engine')
 const runtime = join(root, 'dist', `${process.platform}-${process.arch}`)
 const python = join(runtime, 'python', process.platform === 'win32' ? 'python.exe' : 'bin/python3')
+// -B: testler, pakete girecek motorun içinde önbellek dosyası bırakmasın.
+const flags = ['-I', '-B']
 
 describe.runIf(existsSync(python))('Gerçek motor (çevrimdışı)', () => {
   it('başlar ve sürümünü bildirir', async () => {
     const engine = new Engine(
-      () => ({ command: python, args: ['-I', join(root, 'run.py'), join(runtime, 'site')] }), ':memory:', async () => null
+      () => ({ command: python, args: [...flags, join(root, 'run.py'), join(runtime, 'site')] }), ':memory:', async () => null
     )
     const events: EngineEvent[] = []
     expect(await engine.run({ mode: 'version' }, (e) => events.push(e))).toEqual({ ok: true })
@@ -97,6 +99,6 @@ describe.runIf(existsSync(python))('Gerçek motor (çevrimdışı)', () => {
   })
 
   it('sürücü testlerini geçer', () => {
-    execFileSync(python, ['-I', '-W', 'ignore', join(root, 'test_run.py'), join(runtime, 'site')], { stdio: 'pipe' })
+    execFileSync(python, [...flags, '-W', 'ignore', join(root, 'test_run.py'), join(runtime, 'site')], { stdio: 'pipe' })
   })
 })
