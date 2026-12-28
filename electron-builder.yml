@@ -1,0 +1,50 @@
+appId: app.storybox.desktop
+productName: StoryBox
+copyright: © 2026 cmrnrbs, GPL-2.0
+# Yayın elle yapılır; paketleme hiçbir yere dosya yüklemez.
+publish: null
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - resources/tepsi*.png
+  - package.json
+  # Arayüz kütüphaneleri derlemenin içinde, ayrıca taşınmaz.
+  - '!node_modules'
+extraResources:
+  - from: engine/run.py
+    to: engine/run.py
+  # Python ve gallery-dl'in lisansları kendi klasörlerinde, engine altında.
+  - { from: LICENSE, to: licenses/StoryBox.txt }
+  - { from: node_modules/electron/dist/LICENSE, to: licenses/electron.txt }
+  - { from: node_modules/electron/dist/LICENSES.chromium.html, to: licenses/chromium.html }
+  - { from: node_modules/react/LICENSE, to: licenses/react.txt }
+  - { from: node_modules/lucide-react/LICENSE, to: licenses/lucide.txt }
+  - { from: node_modules/@fontsource-variable/onest/LICENSE, to: licenses/onest.txt }
+afterPack: ./scripts/after-pack.mjs
+electronLanguages: [tr, en, en-US]
+npmRebuild: false
+mac:
+  extraResources: [{ from: engine/dist/darwin-arm64, to: engine }]
+  target: [{ target: dmg, arch: arm64 }]
+  icon: resources/icon.png
+  category: public.app-category.photography
+  artifactName: StoryBox-${version}-mac.${ext}
+  # Ücretli sertifika yok; Apple işlemcili Mac'ler en az bu yerel imzayı ister.
+  identity: '-'
+  hardenedRuntime: false
+dmg:
+  title: StoryBox
+win:
+  extraResources: [{ from: engine/dist/win32-x64, to: engine }]
+  target: [{ target: nsis, arch: x64 }]
+  icon: resources/icon-win.png
+  executableName: StoryBox
+  artifactName: StoryBox-${version}-windows-kurulum.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  installerLanguages: [tr_TR]
+  language: '1055'
+  shortcutName: StoryBox
